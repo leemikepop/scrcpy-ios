@@ -2,11 +2,15 @@
 
 正式版本 **1.0.0 (5)**，iPhone / iPad 通用，一次购买 **US$0.99**，无订阅或 App 内购买。源码继续使用 GPL-3.0；App 条目已创建，中英文资料和截图、定价、初始销售地区已写入。2026-11-12 已核对状态为 `READY_FOR_SALE`，[App Store](https://apps.apple.com/app/id6832577723) 正式在售。
 
+## 1.1.0 更新
+
+源码版本为 **1.1.0 (6)**，包括快捷托盘、状态持久化、缩放 / 平移、画中画、自适应完整设置页及远端唤醒 / 电源键。中英文更新说明见 [版本资料](../appstore/releases/1.1.0.json)。商店和 TestFlight 的实际处理 / 审核状态以 App Store Connect 为准；上传成功不等于已在售。
+
 ## 当前完成项
 
 - Bundle ID 为 `cn.oh-my-term.scrcpy`；App ID、App Store profile 和签名证书必须归属项目指定的 Apple 开发者团队。描述文件与账号信息仅保存在私有配置。
 - TLS / SPAKE2 / AES-GCM 包装改为直接基于 Apache-2.0 AOSP adb 的 C++ 实现，移除 ADBClient-iOS 改编的 C 文件；完整来源和改编范围见 [第三方声明](../THIRD_PARTY_NOTICES.md)。项目整体仍为 GPL-3.0。Android v1.0.0 的麦克风 DEX 保持固定版本和旧入口，不随主应用包名改变。
-- `Resources/PrivacyInfo.xcprivacy` 声明不跟踪、不收集数据；UserDefaults 只存本 App 的语言和本机名称，使用 `CA92.1` 原因。没有使用 App Group 或读取其他 App 偏好。客户端本地配置和会话处理见 [隐私政策](https://scrcpy.oh-my-term.cn/privacy.html)。
+- `Resources/PrivacyInfo.xcprivacy` 声明不跟踪、不收集数据；UserDefaults 存储本 App 的语言、本机名称和托盘偏好，使用 `CA92.1` 原因。没有使用 App Group 或读取其他 App 偏好。客户端本地配置和会话处理见 [隐私政策](https://scrcpy.oh-my-term.cn/privacy.html)。
 - 随包有 BoringSSL，真实使用标准 TLS / ADB 配对加密，不能填成只使用 Apple 系统加密。当前发行不含法国，按 Apple 对标准算法、无需上传材料的说明，`ITSAppUsesNonExemptEncryption` 为 `false`；该字段不表示没有加密。增加法国或改变算法前必须重新核对声明。
 - [中英文商店草稿](../appstore/README.md)、网站、支持和隐私 URL 已准备。审核备注明确 Android 硬件依赖、开发者选项与授权、二维码方向，以及 Android JAR 仅在 Android 执行。
 - build 5 已通过 Apple 上传校验，服务端状态 `VALID`，已关联 iOS 1.0.0 正式版本，并保存中英文测试说明。中英文商店 / TestFlight 文案、16 张截图、US$0.99、Utilities / Productivity 和 4+ 已写入；初始销售范围 173 个地区，暂不含中国大陆与法国，关闭自动增加地区。正式版本使用手动发布。

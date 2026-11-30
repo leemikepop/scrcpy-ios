@@ -18,12 +18,25 @@ struct ApplicationSettings: View {
     }
     var body: some View {
         SheetPanel(title:L("设置","Settings"),subtitle:L("语言与应用信息","Language and app information"),model:model) {
-            VStack(alignment:.leading,spacing:8) {
-                Text(L("本机名称","This device’s name")).font(.system(size:13,weight:.semibold))
-                TextField(L("用于 Android 已配对设备列表","Shown in Android’s paired devices"),text:$model.localName).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Theme.field).clipShape(RoundedRectangle(cornerRadius:12)).accessibilityIdentifier("localDeviceName")
-                Text(L("Android 将显示为：","Shown on Android as: ")+model.advertisedLocalName).font(.system(size:11)).foregroundStyle(Theme.muted)
+            SettingsColumns {
+                VStack(alignment:.leading,spacing:16) {
+                    deviceName
+                    LanguageRow(model:model)
+                }
+            } trailing: {
+                about
             }
-            LanguageRow(model:model); Divider().padding(.vertical,5)
+        } footer: { Button(L("完成","Done")) { dismiss() }.buttonStyle(AppButton(primary:true)).accessibilityIdentifier("settingsDone") }
+    }
+    private var deviceName: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(L("本机名称","This device’s name")).font(.system(size:13,weight:.semibold))
+            TextField(L("用于 Android 已配对设备列表","Shown in Android’s paired devices"),text:$model.localName).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Theme.field).clipShape(RoundedRectangle(cornerRadius:12)).accessibilityIdentifier("localDeviceName")
+            Text(L("Android 将显示为：","Shown on Android as: ")+model.advertisedLocalName).font(.system(size:11)).foregroundStyle(Theme.muted)
+        }
+    }
+    private var about: some View {
+        VStack(alignment:.leading,spacing:16) {
             Text(L("关于","About")).font(.system(size:12,weight:.semibold)).foregroundStyle(Theme.muted)
             HStack(spacing:12) { Image("AppMark").resizable().frame(width:48,height:48).clipShape(RoundedRectangle(cornerRadius:12)); VStack(alignment:.leading,spacing:5) { Text(L("远控 · scrcpy","Remote · scrcpy")).font(.system(size:20,weight:.bold)); Text(L("用 iPhone 或 iPad 控制 Android。","Control Android from iPhone or iPad.")).font(.system(size:12)).foregroundStyle(Theme.muted) } }
             Text(versionText).font(.system(size:13)).accessibilityIdentifier("appVersion")
@@ -31,8 +44,9 @@ struct ApplicationSettings: View {
             Link(destination:URL(string:"https://scrcpy.oh-my-term.cn/")!) { VStack(alignment:.leading,spacing:5) { Label(L("项目主页","Project website"),systemImage:"globe").font(.system(size:14,weight:.semibold)); Text("scrcpy.oh-my-term.cn").font(.system(size:11)).foregroundStyle(Theme.muted) }.frame(maxWidth:.infinity,alignment:.leading).padding(14).background(Theme.field).clipShape(RoundedRectangle(cornerRadius:14)) }.accessibilityIdentifier("projectHomepage")
             Link(destination:URL(string:"https://github.com/moteng-network/scrcpy-ios")!) { VStack(alignment:.leading,spacing:5) { Label(L("代码仓库","Code repository"),systemImage:"arrow.up.right").font(.system(size:14,weight:.semibold)); Text("github.com/moteng-network/scrcpy-ios").font(.system(size:11)).foregroundStyle(Theme.muted) }.frame(maxWidth:.infinity,alignment:.leading).padding(14).background(Theme.field).clipShape(RoundedRectangle(cornerRadius:14)) }.accessibilityIdentifier("repository")
             Link(destination:URL(string:"https://scrcpy.oh-my-term.cn/privacy.html")!) { Label(L("隐私政策","Privacy policy"),systemImage:"hand.raised").font(.system(size:14,weight:.semibold)).frame(maxWidth:.infinity,alignment:.leading).padding(14).background(Theme.field).clipShape(RoundedRectangle(cornerRadius:14)) }.accessibilityIdentifier("privacyPolicy")
-        } footer: { Button(L("完成","Done")) { dismiss() }.buttonStyle(AppButton(primary:true)).accessibilityIdentifier("settingsDone") }
+        }
     }
+
 }
 struct RuntimeSettings: View {
     @ObservedObject var model: AppModel
@@ -40,17 +54,24 @@ struct RuntimeSettings: View {
     @State private var confirm = false
     var body: some View {
         SheetPanel(title:L("远控设置","Remote settings"),subtitle:L("修改立即生效，并记住当前连接配置。","Changes take effect immediately and are remembered for this profile."),model:model) {
-            HStack { Button { model.rotate(right:false) } label: { Label(L("向左旋转","Rotate left"),systemImage:"rotate.left") }.accessibilityIdentifier("rotateLeft"); Button { model.rotate(right:true) } label: { Label(L("向右旋转","Rotate right"),systemImage:"rotate.right") }.accessibilityIdentifier("rotateRight") }.buttonStyle(AppButton()).disabled(model.profile.viewOnly)
-            Toggle(L("展示虚拟按键","Show navigation keys"),isOn:model.option(\.showNavigation)).accessibilityIdentifier("opt.navigation")
-            Toggle(L("播放远端声音","Play remote audio"),isOn:model.option(\.forwardAudio)).accessibilityIdentifier("opt.audio")
-            Toggle(L("转发本机麦克风","Forward local microphone"),isOn:model.option(\.forwardMic)).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.microphone")
-            Toggle(L("充电时保持远端唤醒","Keep remote awake while charging"),isOn:model.option(\.stayAwake)).accessibilityIdentifier("opt.awake")
-            Toggle(L("同步远端屏幕方向","Sync remote orientation"),isOn:model.option(\.syncRotation)).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.rotation")
-            Toggle(L("展示完整键盘","Show full keyboard"),isOn:Binding(get:{model.keyboardVisible},set:{_ in model.toggleKeyboard()})).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.keyboard")
-            Text(L("关闭方向同步或保持唤醒会恢复远端原设置；仅观看不发送控制、麦克风与方向变更。","Turning off orientation sync or keep-awake restores the original settings. View-only does not send input, microphone or rotation changes.")).font(.system(size:11)).foregroundStyle(Theme.muted)
-            LanguageRow(model:model)
+            SettingsColumns {
+                VStack(alignment:.leading,spacing:20) {
+                    HStack { Button { model.rotate(right:false) } label: { Label(L("向左旋转","Rotate left"),systemImage:"rotate.left") }.accessibilityIdentifier("rotateLeft"); Button { model.rotate(right:true) } label: { Label(L("向右旋转","Rotate right"),systemImage:"rotate.right") }.accessibilityIdentifier("rotateRight") }.buttonStyle(AppButton()).disabled(model.profile.viewOnly)
+                    Toggle(L("展示虚拟按键","Show navigation keys"),isOn:model.option(\.showNavigation)).accessibilityIdentifier("opt.navigation")
+                    Toggle(L("充电时保持远端唤醒","Keep remote awake while charging"),isOn:model.option(\.stayAwake)).accessibilityIdentifier("opt.awake")
+                    Toggle(L("同步远端屏幕方向","Sync remote orientation"),isOn:model.option(\.syncRotation)).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.rotation")
+                }
+            } trailing: {
+                VStack(alignment:.leading,spacing:20) {
+                    Toggle(L("播放远端声音","Play remote audio"),isOn:model.option(\.forwardAudio)).accessibilityIdentifier("opt.audio")
+                    Toggle(L("转发本机麦克风","Forward local microphone"),isOn:model.option(\.forwardMic)).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.microphone")
+                    Toggle(L("展示完整键盘","Show full keyboard"),isOn:Binding(get:{model.keyboardVisible},set:{_ in model.toggleKeyboard()})).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.keyboard")
+                    Text(L("关闭方向同步或保持唤醒会恢复远端原设置；仅观看不发送控制、麦克风与方向变更。","Turning off orientation sync or keep-awake restores the original settings. View-only does not send input, microphone or rotation changes.")).font(.system(size:11)).foregroundStyle(Theme.muted)
+                    LanguageRow(model:model)
+                }
+            }
         } footer: {
-            HStack { Button(L("断开连接","Disconnect")) { confirm=true }.buttonStyle(AppButton(danger:true)).accessibilityIdentifier("disconnect"); Button(L("完成","Done")) { dismiss() }.buttonStyle(AppButton(primary:true)).accessibilityIdentifier("runtimeDone") }
+                    HStack { Button(L("断开连接","Disconnect")) { confirm=true }.buttonStyle(AppButton(danger:true)).accessibilityIdentifier("disconnect"); Button(L("完成","Done")) { dismiss() }.buttonStyle(AppButton(primary:true)).accessibilityIdentifier("runtimeDone") }
         }
         .overlay { if confirm { ConfirmCard(title:L("断开连接？","Disconnect?"),message:L("确认结束当前远控会话。","End this remote-control session?"),actionTitle:L("确认断开","Disconnect"),cancel:{confirm=false},action:{dismiss();model.disconnect()}) } }
     }

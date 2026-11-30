@@ -1,0 +1,12 @@
+{
+  "version": "1.1.0",
+  "build": "6",
+  "whatsNew": {
+    "en-US": "• Added a movable quick-action tray with navigation icons, rotation, zoom, notifications, Quick Settings, text input and Picture in Picture.\n• Remember the tray’s position, pin, expansion and more-actions preferences.\n• Use full-height settings with easier-to-reach controls and layouts adapted to iPhone and iPad.\n• Fixed remote screen wake after Android sleeps and added a separate power key.\n• Added local zoom and two-finger panning, and reconnect when returning to the app.",
+    "zh-Hans": "• 新增可拖动快捷托盘，提供导航图标、旋转、缩放、通知栏、快捷设置、文字输入和画中画。\n• 自动记住托盘位置、钉住、展开及更多操作状态。\n• 设置页充分利用屏幕高度，空间足够时操作靠底，并适配 iPhone 和 iPad。\n• 修复 Android 休眠后的亮屏操作，新增独立电源键。\n• 新增本地缩放和双指平移，返回 App 时自动重连。"
+  },
+  "betaDescription": {
+    "en-US": "• Added a movable quick-action tray with navigation icons, rotation, zoom, notifications, Quick Settings, text input and Picture in Picture.\n• Remember the tray’s position, pin, expansion and more-actions preferences.\n• Use full-height settings with easier-to-reach controls and layouts adapted to iPhone and iPad.\n• Fixed remote screen wake after Android sleeps and added a separate power key.\n• Added local zoom and two-finger panning, and reconnect when returning to the app.",
+    "zh-Hans": "• 新增可拖动快捷托盘，提供导航图标、旋转、缩放、通知栏、快捷设置、文字输入和画中画。\n• 自动记住托盘位置、钉住、展开及更多操作状态。\n• 设置页充分利用屏幕高度，空间足够时操作靠底，并适配 iPhone 和 iPad。\n• 修复 Android 休眠后的亮屏操作，新增独立电源键。\n• 新增本地缩放和双指平移，返回 App 时自动重连。"
+  }
+}

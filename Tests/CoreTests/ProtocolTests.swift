@@ -14,6 +14,20 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(bytes.count, 32); XCTAssertEqual(bytes.uint64BE(2), 42); XCTAssertEqual(bytes.uint32BE(10), 10)
         XCTAssertEqual(bytes.uint16BE(18), 1080); XCTAssertEqual(bytes.uint16BE(22), 65535)
     }
+    func testDisplayPowerUsesBooleanNotLegacyPowerMode() {
+        XCTAssertEqual(Control.displayPower(false), Data([10,0]))
+        XCTAssertEqual(Control.displayPower(true), Data([10,1]))
+    }
+    func testWakeAndPowerKeyClearForcedDisplayOffBeforeKeyEvents() {
+        for (bytes, code) in [(Control.wakeDisplay(), UInt32(224)), (Control.powerKey(), UInt32(26))] {
+            XCTAssertEqual(bytes.count, 30)
+            XCTAssertEqual(bytes.prefix(2), Data([10,1]))
+            XCTAssertEqual(bytes[2], 0); XCTAssertEqual(bytes[3], 0)
+            XCTAssertEqual(bytes.uint32BE(4), code)
+            XCTAssertEqual(bytes[16], 0); XCTAssertEqual(bytes[17], 1)
+            XCTAssertEqual(bytes.uint32BE(18), code)
+        }
+    }
     func testChordModifierReleaseOrder() {
         let bytes = Control.chord(36, meta: 0x33053)
         XCTAssertEqual(bytes.count, 14 * 10)

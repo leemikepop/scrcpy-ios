@@ -72,3 +72,16 @@ python3 scripts/sign-ios.py \
 `sign-ios.py --distribution app-store` 使用匹配的新 ID 的 `IOS_APP_STORE` 描述文件，不能传入 `--device`；默认仍为 Ad Hoc 签名。两种模式会互相检查描述文件类型，避免把开发 / 企业 / Ad Hoc 包误当作商店包。`beta-reports-active` 仅按 App Store profile 的权限保留。上传、隐私与审核准备见 [App Store 清单](app-store.md)。
 
 第三方声明在源码根目录和 `Resources/ThirdPartyNotices.txt` 中保持一致；构建脚本发现不一致会中止，更新时一起同步。当前加密桥接为 C++17，协议常量来自固定 AOSP 版本，不恢复已移除的旧 C 文件。通过 rsync 复用旧构建目录时也应同步清理已删除的源码，避免两个实现同时被编译。
+
+## Linux xtool 开发包版本
+
+已有可构建的 xtool 包装工程时，先从本次源码同步并生成版本信息：
+
+```sh
+python3 scripts/prepare-xtool-dev.py \
+  --rig /private/path/to/xtool-dev-rig \
+  --metadata /private/path/to/dev-build.json \
+  --time-zone Asia/Shanghai
+```
+
+脚本只接受 `.dev` 包名，主版本直接读取 `project.yml` 的 `MARKETING_VERSION`，再附加基准 commit 和当前源码指纹；build 为打包时间戳。工程版本变化会同步到开发包，不再固定为 `1.0.0`。包装工程仍需事先配置 SDK、原生库和资源，生成的 plist、签名包与本机回执不提交。随后在该包装工程运行 `xtool dev build --sign --ipa`，核对身份后仅覆盖安装开发包。

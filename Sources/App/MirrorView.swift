@@ -45,6 +45,11 @@ struct MirrorView: View {
             .padding(.top,landscape ? 0 : max(0,24-geometry.safeAreaInsets.top))
             .onAppear { model.orientation(landscape) }
             .onChange(of:landscape) { model.orientation($0) }
+            .overlay(alignment:.topLeading) {
+                FloatingTray(model:model,showText:showText)
+                    .padding(.leading,6).padding(.trailing,landscape ? 54 : 6)
+                    .padding(.top,6).padding(.bottom,landscape ? 6 : 56)
+            }
         }.background(Color.black)
     }
 }

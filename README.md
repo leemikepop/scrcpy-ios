@@ -6,6 +6,8 @@
 
 当前正式版本 **1.0.0**，已在 [App Store](https://apps.apple.com/app/id6832577723) 发布，一次购买 **US$0.99**。最低 iOS / iPadOS 16。
 
+1.1.0 的改进包括快捷托盘、缩放、画中画、完整设置页和远端唤醒，详见[更新说明](appstore/releases/1.1.0.json)。
+
 Apple 芯片 Mac（M1 或更新、macOS 13+）也可从同一 App Store 入口安装此 iOS 版，按 iPad App 运行；Mac 的完整功能尚未实机验收。安装和购买说明见[支持页面](https://scrcpy.oh-my-term.cn/support.html)。
 
 - Android 11+ 无线调试：二维码 / 6 位配对码，配对后通过 TLS 1.3 加密连接；本机名称可自定义。

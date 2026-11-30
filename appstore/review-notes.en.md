@@ -17,7 +17,7 @@ An Android device with ADB debugging enabled is required. Android 11 or later wi
 
 The iOS app uses native SwiftUI, VideoToolbox, AVAudioEngine and a direct ADB connection. It does not execute downloaded Android code on iOS. The bundled, version-pinned scrcpy server and microphone DEX are transferred to the authorized Android device and execute only there under Android’s ADB environment. They are not installed as persistent Android apps. Only this session’s processes and temporary resources are cleaned up.
 
-Screen video, audio, input and optional microphone data travel between the user’s devices. There is no developer relay, analytics service or advertising SDK. Connection preferences are stored locally; the ADB identity is kept in the device-only Keychain. The connection ends when this app moves to the background.
+Screen video, audio, input and optional microphone data travel between the user’s devices. There is no developer relay, analytics service or advertising SDK. Connection preferences are stored locally; the ADB identity is kept in the device-only Keychain. The connection continues in Picture in Picture when the user explicitly starts it from the quick-action tray. Without Picture in Picture, moving to the background ends the connection and returning reconnects automatically. Audio background mode supports the active media/Picture in Picture session.
 
 The app contains BoringSSL for TLS 1.3 and the public ADB SPAKE2 pairing protocol. Cryptography and export declarations must match the selected territories and the final uploaded build.
 
@@ -25,4 +25,4 @@ Support: https://scrcpy.oh-my-term.cn/support.html
 Privacy: https://scrcpy.oh-my-term.cn/privacy.html
 Source: https://github.com/moteng-network/scrcpy-ios
 
-Before submission, attach the final demonstration video or provide its private review URL. Do not invent a test host or credentials. If reviewers need additional hardware access, respond through App Review with the actual available setup.
+Version 1.1.0 adds the movable quick-action tray, local zoom and pan, Picture in Picture, adaptive full-height settings, screen wake and a power key. Open the side handle, then More for screen controls and Picture in Picture. Screen off only disables the physical Android display while mirroring continues; Power key follows the Android power button behavior.

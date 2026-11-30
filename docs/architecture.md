@@ -19,9 +19,10 @@
 | `Sources/Core/ScrcpySession.swift` | 服务上传、视频 / 控制 / 音频 / 麦克风通道、运行时设置 |
 | `Sources/Core/RemoteSettings.swift` | 独立 shell 保存并恢复方向 / 唤醒设置，清理会话文件 |
 | `Sources/Core/Binary.swift` | 控制消息布局、配置、键码和 Annex B 数据拆分 |
-| `Sources/App/AppModel.swift` | 连接状态、配置持久化、权限、UI 回调代际检查 |
+| `Sources/App/AppModel.swift` | 连接状态、配置持久化、权限、UI 回调代际检查、画中画与自动重连 |
 | `Sources/App/VideoRenderer.swift` | H.264 / HEVC 参数集、格式变更、原生解码与显示 |
 | `Sources/App/AudioBridge.swift` | 播放 / 录音图、AAC 播放、16 kHz PCM 采集 |
+| `Sources/App/FloatingTray.swift` | 独立托盘状态、固定坐标系拖动、实际尺寸边界与快捷操作 |
 | `Sources/App/RemoteCanvas.swift` | 画面缩放坐标、触点、多点与四边手势、硬件键盘 |
 | `Sources/App/VirtualKeyboard.swift` | 六行键盘、滑动字符、修饰键、长按重复 |
 
@@ -40,8 +41,18 @@ Android 使用自签名服务证书，证书接收规则按 AOSP ADB 实现；An
 
 服务和远端文件使用随机会话标识；不会安装 Android App，不会杀死其他 scrcpy 会话。异常断网也会使 shell 的退出清理生效，但不能保证远端操作系统崩溃时完成恢复。
 
+## 缩放、平移与画中画
+
+缩放和平移只改变本机显示：`CanvasView` 以「适应屏幕」矩形为基准，缩放并平移后得到实际显示矩形，`AVSampleBufferDisplayLayer` 的 frame 与触摸坐标都基于同一矩形。双指平移只在放大后启用，开始前先释放已发给远端的触点；单指仍作为远端触摸。画中画用 `AVPictureInPictureController` 呈现同一个 `AVSampleBufferDisplayLayer`，需要 `audio` 后台模式；无声音转发时进入画中画会临时激活播放音频会话以维持后台解码。iOS 的 SampleBuffer 画中画不支持可靠的切后台自动进入，改为由托盘按钮手动进入；切后台（未在画中画中）则断开并在回前台时用原配置自动重连。
+
 ## 边界与背压
 
 ADB 包最大 1 MiB、视频帧最大 16 MiB、文字最大 64 KiB。流 ACK 随消费推进，视频解码等待异步帧完成，控制队列有上限，麦克风最多排队四段，播放最多排队十二个 buffer。超过实时音频队列容量会丢弃后续音频，防止延迟持续增长。
 
 配置以 JSON 保存在应用 Application Support，原子写入且不参与 iCloud 备份；ADB 私钥独立存 Keychain。配置文件不包含 ADB 私钥。
+
+快捷托盘的拖动状态保存在 `FloatingTray`，不会通过 `MirrorView` 反复更新画布。手势使用未移动的祖先容器坐标系；面板用实际宽高和可用安全区域计算边界，拖动过程中关闭位置动画，结束时保存右上角位置。展开、收起和图钉切换沿用这个位置；内容超出可用高度时只滚动按钮区，标题拖动区保持可用。
+
+远端屏幕开关使用 scrcpy 5.0.1 的控制类型 10 和单字节布尔值。视频服务启用官方 cleanup，以便正常断开或连接丢失后请求恢复本会话关闭的显示。cleanup 会提前删除自己加载的 JAR，因此视频使用独立会话文件，声音继续从保留的服务文件启动；设置 shell 退出时清理本会话的全部路径。部分 ROM 会在接口返回成功后仍保持黑屏（上游 [#6570](https://github.com/Genymobile/scrcpy/issues/6570) 有同类记录），不能以电源状态枚举代替实体验收。协议没有屏幕开关成功回执，界面表示已发送的请求，不将其当作硬件状态回读。熄屏、亮屏分别发送明确目标值，亮屏可重复执行，不从上次请求反推当前硬件状态。
+
+亮屏与电源键分别使用 `Control.wakeDisplay()` / `Control.powerKey()`。前者发送 type 10 的 true，再发送 KEYCODE_WAKEUP (224) 的按下与松开；后者把唤醒键替换为 KEYCODE_POWER (26)。每组数据一次入队，先解除服务保留的强制关闭显示标记，避免按键松开触发服务重新关闭显示。恢复实体显示和唤醒 Android 属于不同操作，单独发送 type 10 不能唤醒已休眠的系统。

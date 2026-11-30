@@ -75,6 +75,12 @@ public enum Control {
         let bytes = Data(text.utf8); guard bytes.count <= 65536 else { throw ScrcpyError.message("Text exceeds 64 KiB") }
         var out = Data([9]); out.appendBE(UInt64(0)); out.append(1); out.appendBE(UInt32(bytes.count)); out += bytes; return out
     }
+    // scrcpy 5.0.1: type 10 followed by a one-byte boolean (not a power-mode enum).
+    public static func displayPower(_ on: Bool) -> Data { Data([10, on ? 1 : 0]) }
+    // Clear scrcpy's keep-display-off flag before WAKEUP, otherwise the server schedules another display-off.
+    // WAKEUP only wakes the device; POWER would put an already awake device to sleep.
+    public static func wakeDisplay() -> Data { displayPower(true) + chord(224) }
+    public static func powerKey() -> Data { displayPower(true) + chord(26) }
     public static func touch(action: UInt8, pointer: UInt64, x: Int, y: Int, width: Int, height: Int, pressure: Double) -> Data {
         var out = Data([2, action]); out.appendBE(pointer); out.appendBE(UInt32(clamping: x)); out.appendBE(UInt32(clamping: y)); out.appendBE(UInt16(clamping: width)); out.appendBE(UInt16(clamping: height)); out.appendBE(UInt16((min(1, max(0, pressure)) * 65535).rounded())); out.appendBE(UInt32(0)); out.appendBE(UInt32(0)); return out
     }
