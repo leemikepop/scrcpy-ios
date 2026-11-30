@@ -2,7 +2,7 @@ name: Build unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [ios-ci-build]
+    branches: [main]
     paths-ignore: ["site/**", "docs/**", "*.md"]
 permissions:
   contents: read
@@ -14,8 +14,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -38,7 +38,7 @@ jobs:
         run: |
           brew install xcodegen
           command -v cmake || brew install cmake
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: build/boringssl
           key: boringssl-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-crypto.py', 'scripts/build-crypto.sh') }}
@@ -46,7 +46,7 @@ jobs:
         run: scripts/build-ios.sh device
       - name: Checksum
         run: shasum -a 256 build/Scrcpy-unsigned.ipa | tee build/Scrcpy-unsigned.ipa.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Scrcpy-unsigned-ipa
           path: |
