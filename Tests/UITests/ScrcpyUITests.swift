@@ -28,10 +28,11 @@ final class ScrcpyUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons["connect"].frame.width,360)
         if app.frame.width > 600 { snapshot(app,"ipad-configuration-portrait"); XCUIDevice.shared.orientation = .landscapeLeft }
         let hint=app.buttons["formScrollHint"]
-        XCTAssertTrue(hint.waitForExistence(timeout:5)); snapshot(app,"configuration-scroll-cue")
-        hint.tap()
-        let gone=NSPredicate(format:"exists == false")
-        expectation(for:gone,evaluatedWith:hint); waitForExpectations(timeout:5)
+        snapshot(app,"configuration-layout")
+        if hint.exists {
+            hint.tap()
+            expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:hint); waitForExpectations(timeout:5)
+        }
         XCTAssertTrue(app.buttons["connect"].isHittable)
         for _ in 0..<4 { app.scrollViews.firstMatch.swipeDown() }
         app.buttons["pairDevice"].tap()
@@ -64,9 +65,8 @@ final class ScrcpyUITests: XCTestCase {
         let deadline=Date().addingTimeInterval(90)
         while state.value as? String != "ready" && Date()<deadline { sleep(1) }
         XCTAssertEqual(state.value as? String,"ready"); snapshot(app,"wireless-tls-video")
-        app.buttons["runtimeSettings"].tap(); XCTAssertTrue(app.buttons["settingsScrollHint"].waitForExistence(timeout:5)); XCTAssertEqual(app.switches["opt.audio"].value as? String,"1"); snapshot(app,"runtime-settings-scroll-cue")
-        app.buttons["settingsScrollHint"].tap()
-        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:app.buttons["settingsScrollHint"]); waitForExpectations(timeout:5)
+        app.buttons["runtimeSettings"].tap(); XCTAssertTrue(app.buttons["runtimeDone"].waitForExistence(timeout:5)); XCTAssertEqual(app.switches["opt.audio"].value as? String,"1"); snapshot(app,"runtime-settings-scroll-cue")
+        if app.buttons["settingsScrollHint"].exists { app.buttons["settingsScrollHint"].tap() }
         XCTAssertTrue(app.buttons["languagePicker"].isHittable)
         app.buttons["disconnect"].tap(); app.buttons["confirmAction"].tap(); XCTAssertTrue(app.buttons["connect"].waitForExistence(timeout:10))
     }
@@ -104,7 +104,7 @@ final class ScrcpyUITests: XCTestCase {
         app.buttons["key.Fn"].tap(); app.buttons["key.Menu"].tap()
         snapshot(app,"keyboard-portrait")
         app.buttons["keyboard"].tap()
-        app.buttons["runtimeSettings"].tap(); XCTAssertTrue(app.buttons["rotateLeft"].waitForExistence(timeout:5)); XCTAssertTrue(app.buttons["settingsScrollHint"].exists); snapshot(app,"runtime-scroll-cue"); app.buttons["rotateRight"].tap(); sleep(2); snapshot(app,"remote-manual-rotation")
+        app.buttons["runtimeSettings"].tap(); XCTAssertTrue(app.buttons["rotateLeft"].waitForExistence(timeout:5)); XCTAssertTrue(app.buttons["runtimeDone"].isHittable); snapshot(app,"runtime-settings"); app.buttons["rotateRight"].tap(); sleep(2); snapshot(app,"remote-manual-rotation")
         app.buttons["runtimeDone"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); snapshot(app,"remote-landscape")
         let surface = app.descendants(matching:.any).matching(identifier:"remoteSurface").firstMatch

@@ -22,6 +22,7 @@ private struct KeyCap: View {
     @State private var repeatTask: Task<Void,Never>?
     @State private var repeated = false
     @State private var pressed = false
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 7).fill(active ? Color.mint.opacity(0.26) : Color.white.opacity(pressed ? 0.18 : 0.07))
@@ -46,6 +47,7 @@ private struct KeyCap: View {
             if !repeated { action(value.translation.height < -16 ? -1 : value.translation.height > 16 ? 1 : 0) }
         })
         .onDisappear { repeatTask?.cancel() }
+        .onChange(of: scenePhase) { if $0 != .active { repeatTask?.cancel(); repeatTask = nil; pressed = false } }
     }
 }
 

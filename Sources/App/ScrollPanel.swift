@@ -9,6 +9,7 @@ private struct ScrollEndPosition: PreferenceKey {
 /// It disappears only when the last setting has actually entered that viewport.
 struct SettingsScroll<Content: View, Footer: View>: View {
     var cueID = "settingsScrollHint"
+    var alignToBottom = false
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
     @State private var coordinate = UUID()
@@ -22,7 +23,8 @@ struct SettingsScroll<Content: View, Footer: View>: View {
                             content()
                             Color.clear.frame(height:12).id("settings.end")
                                 .background(GeometryReader { marker in Color.clear.preference(key:ScrollEndPosition.self,value:marker.frame(in:.named(coordinate)).maxY) })
-                        }
+                        }.frame(maxWidth:.infinity)
+                            .frame(minHeight:viewport.size.height,alignment:alignToBottom ? .bottom : .top)
                     }
                     .coordinateSpace(name:coordinate)
                     .scrollDismissesKeyboard(.interactively)

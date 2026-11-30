@@ -2,6 +2,7 @@
 
 这些文件维护商店文案。当前中英文资料与截图已应用到 App Store Connect，首次版本 `1.0.0 (5)` 已正式发布，状态为 `READY_FOR_SALE`；一次购买 US$0.99，主语言 en-US，附 zh-Hans 本地化。初始销售范围暂不含中国大陆与法国，2026-11-12 已核对在售；后续实际状态以 App Store Connect 为准。
 
+- `releases/1.1.0.json`：1.1.0 (6) 的中英文正式更新说明与 TestFlight 测试说明。
 - `metadata/*.json`：商店标题、副标题、推广文本、描述、关键词和公开 URL。
 - `review-notes.en.md`：硬件依赖、配对步骤、Android 服务执行位置、数据处理和审核说明。
 - 截图、录屏与上传清单保存在私有构建目录，经隐私检查后上传 App Store Connect，不将原始素材放进公开仓库。

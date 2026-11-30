@@ -6,6 +6,8 @@ View and control an Android phone from an iPhone or iPad. Native SwiftUI interfa
 
 **1.0.0 is available on the [App Store](https://apps.apple.com/app/id6832577723)** as a US$0.99 one-time purchase. Requires iOS / iPadOS 16 or later.
 
+Version 1.1.0 adds the quick-action tray, zoom, Picture in Picture, full-height settings and remote wake controls. See the [release notes](appstore/releases/1.1.0.json).
+
 Apple silicon Macs (M1 or later, macOS 13+) can install the same iOS app from the App Store and run it as an iPad app. Full functionality has not yet been tested on a physical Mac. See [Support](https://scrcpy.oh-my-term.cn/support.html) for installation and purchase details.
 
 - Android 11+ wireless debugging: QR code / six-digit pairing code, TLS 1.3 connections, and a customizable client name.

@@ -1,5 +1,21 @@
 import Foundation
 
+#if DEBUG
+/// Keep the last display commands locally, so a reported failure can be inspected without restarting the app.
+public enum DisplayControlTrace {
+    private static let lock = NSLock()
+    public static func record(_ event: String) {
+        lock.withValue {
+            let key = "debug.displayControlTrace", defaults = UserDefaults.standard
+            var entries = defaults.stringArray(forKey:key) ?? []
+            entries.append(ISO8601DateFormatter().string(from:Date()) + " " + event)
+            defaults.set(Array(entries.suffix(32)),forKey:key)
+            print("[scrcpy-display] " + event); fflush(stdout)
+        }
+    }
+}
+#endif
+
 public final class ScrcpySession {
     public var onStatus: ((String) -> Void)?
     public var onReady: ((String) -> Void)?
@@ -22,6 +38,7 @@ public final class ScrcpySession {
     private let controlQueue = DispatchQueue(label: "scrcpy.control"), pcmQueue = DispatchQueue(label: "scrcpy.mic.pcm")
     private let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
     private var serverPath: String { "/data/local/tmp/scrcpy-ios-\(id).jar" }
+    private var videoPath: String { "/data/local/tmp/scrcpy-ios-video-\(id).jar" }
     private var micPath: String { "/data/local/tmp/scrcpy-ios-mic-\(id).jar" }
     private var lastLandscape = false
     public init(profile: Profile, identity: AdbIdentity, serverURL: URL, microphoneURL: URL, clientName: String = "scrcpy-ios") throws {
@@ -42,7 +59,11 @@ public final class ScrcpySession {
     }
     private func drain(_ shell: AdbStream, name: String) {
         Thread.detachNewThread { [weak self] in
-            do { while self?.active == true { let bytes = try shell.readChunk(); let text = String(decoding: bytes, as: UTF8.self); if text.contains("ERROR") { self?.onWarning?("\(name): \(text.prefix(400))") } } } catch { }
+            do { while self?.active == true { let bytes = try shell.readChunk(); let text = String(decoding: bytes, as: UTF8.self)
+                #if DEBUG
+                if name == "Video" && (text.lowercased().contains("display") || text.contains("ERROR")) { DisplayControlTrace.record("server: \(text.trimmingCharacters(in:.whitespacesAndNewlines))") }
+                #endif
+                if text.contains("ERROR") { self?.onWarning?("\(name): \(text.prefix(400))") } } } catch { }
         }
     }
     private func run() throws {
@@ -53,15 +74,18 @@ public final class ScrcpySession {
         adb.onClose = { [weak self] error in self?.fail(error) }
         try adb.connect(); guard active else { return }
         onStatus?("Preparing remote services")
-        let remote = try RemoteSettings(connection: adb, serverPath: serverPath, micPath: micPath, warning: { [weak self] in self?.onWarning?($0) }, failure: { [weak self] in self?.fail($0) })
+        let remote = try RemoteSettings(connection: adb, serverPath: serverPath, videoPath: videoPath, micPath: micPath, warning: { [weak self] in self?.onWarning?($0) }, failure: { [weak self] in self?.fail($0) })
         lock.withValue { settings = remote }; guard active else { remote.cancel(); return }
         remote.send(profile.stayAwake ? "w1" : "w0")
         if profile.syncRotation && !profile.viewOnly { remote.send(lock.withValue { lastLandscape } ? "1" : "0") }
-        try push(adb, path: serverPath, data: Data(contentsOf: serverURL))
+        let server = try Data(contentsOf: serverURL)
+        try push(adb, path: serverPath, data: server)
+        // scrcpy cleanup unlinks its own JAR. Keep audio's copy available for later toggles.
+        try push(adb, path: videoPath, data: server)
         guard active else { return }
         // The high bit is reserved by scrcpy's scid parser.
         let scid = String(format: "%08x", UInt32.random(in: 1...0x7fffffff))
-        let command = "CLASSPATH=\(serverPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=false clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false"
+        let command = "CLASSPATH=\(videoPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=true clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false"
         let shell = try adb.open("shell:" + owned(command)); lock.withValue { videoShell = shell }; drain(shell, name: "Video")
         let video = try openSocket(adb, name: "scrcpy_" + scid)
         guard try video.read(1)[0] == 0 else { throw ScrcpyError.message("Invalid video handshake") }
@@ -119,6 +143,14 @@ public final class ScrcpySession {
     }
     public func key(_ code: UInt32, meta: UInt32 = 0) { send(Control.chord(code, meta: meta)) }
     public func paste(_ text: String) throws { send(try Control.paste(text)) }
+    public func expandNotifications() { send(Data([5])) }
+    public func setDisplayPower(_ on: Bool) {
+        #if DEBUG
+        DisplayControlTrace.record("request on=\(on)")
+        #endif
+        send(on ? Control.wakeDisplay() : Control.displayPower(false))
+    }
+    public func pressPowerKey() { send(Control.powerKey()) }
     public func expandSettings() { send(Data([6])) }
     public func orientation(landscape: Bool) {
         let remote = lock.withValue { () -> RemoteSettings? in lastLandscape = landscape; return !closing && profile.syncRotation && !profile.viewOnly ? settings : nil }

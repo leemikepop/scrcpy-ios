@@ -9,16 +9,18 @@ final class AudioBridge {
     private var engine: AVAudioEngine?, player: AVAudioPlayerNode?, decoder: AACDecoder?, microphone: AVAudioConverter?
     private var generation = 0
     private var playback = false, recording = false, queued = 0, installedTap = false
+    private var keepAlive = false
     private let pcm = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)!
     func configure(playback: Bool, microphone: Bool) {
         queue.async { [self] in
             guard playback != self.playback || microphone != recording else { return }
             teardown(); self.playback = playback; recording = microphone
-            guard playback || microphone else { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation); return }
+            guard playback || microphone || keepAlive else { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation); return }
             do {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(microphone ? .playAndRecord : .playback, mode: microphone ? .videoChat : .default, options: microphone ? [.defaultToSpeaker, .allowBluetooth] : [])
                 try session.setPreferredSampleRate(48000); try session.setPreferredIOBufferDuration(0.02); try session.setActive(true)
+                guard playback || microphone else { return } // 仅画中画保活：只保持会话，不建引擎
                 let engine = AVAudioEngine(), player = AVAudioPlayerNode(); self.engine = engine; self.player = player
                 engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: pcm)
                 if microphone {
@@ -39,6 +41,21 @@ final class AudioBridge {
                 }
                 try engine.start(); if playback { player.play() }
             } catch { onFailure?(error.localizedDescription, microphone); teardown() }
+        }
+    }
+    func setKeepAlive(_ value: Bool) {
+        queue.async { [self] in
+            guard value != keepAlive else { return }
+            keepAlive = value
+            if value {
+                guard !playback && !recording else { return } // 已有声音/麦克风会话，无需额外保活
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playback); try session.setActive(true)
+                } catch { onFailure?(error.localizedDescription, false) }
+            } else if !playback && !recording {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
         }
     }
     func consume(_ data: Data, configuration: Bool) {
