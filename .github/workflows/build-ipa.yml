@@ -1,17 +1,23 @@
 name: Build unsigned IPA
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner image; use the Intel one when arm64 capacity is short
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
   push:
     branches: [main]
     paths-ignore: ["site/**", "docs/**", "*.md"]
 permissions:
   contents: read
 concurrency:
-  group: build-ipa-${{ github.ref }}
+  group: build-ipa-${{ github.ref }}-${{ inputs.runner || 'macos-26' }}
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -26,7 +32,7 @@ jobs:
           scripts/build-crypto.sh macosx
           xcrun swift test
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
