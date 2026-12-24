@@ -60,6 +60,8 @@ struct SendWindow {
 
 enum AdbFeatures {
     static let delayedAck = "delayed_ack"
+    /// No trailing NUL: adbd would read it as part of the feature name and then reject every OPEN with a window.
+    static let hostBanner = Data("host::features=\(delayedAck)".utf8)
     /// Receive credit per stream. It keeps several frames in flight without hiding seconds of stale video.
     static let receiveCredit: UInt32 = 128 * 1024
     static func parse(banner: Data) -> Set<String> {

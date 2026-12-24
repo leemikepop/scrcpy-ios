@@ -118,7 +118,7 @@ public final class AdbConnection {
         let timeout = DispatchWorkItem { [weak self] in self?.close() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: timeout)
         defer { timeout.cancel() }
-        try send(AdbPacket("CNXN", 0x01000000, 256 * 1024, Data("host::features=\(AdbFeatures.delayedAck)\0".utf8)))
+        try send(AdbPacket("CNXN", 0x01000000, 256 * 1024, AdbFeatures.hostBanner))
         var signed = false, upgraded = false
         while true {
             let packet = try receive()

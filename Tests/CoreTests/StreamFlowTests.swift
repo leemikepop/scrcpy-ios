@@ -58,6 +58,7 @@ final class StreamFlowTests: XCTestCase {
         XCTAssertFalse(AdbFeatures.parse(banner: Data("device::ro.product.name=a;features=shell_v2,cmd,stat_v2,ls_v2,sendrecv_v2;\0".utf8)).contains("delayed_ack"))
         XCTAssertEqual(AdbFeatures.parse(banner: Data("device::features=a,b\0".utf8)), ["a", "b"])
         XCTAssertEqual(AdbFeatures.parse(banner: Data("device::\0".utf8)), [])
+        XCTAssertEqual(AdbFeatures.hostBanner, Data("host::features=delayed_ack".utf8))
     }
     func testStreamStatsReportQueueingAboveFastestFrame() {
         let stats = StreamStats()
