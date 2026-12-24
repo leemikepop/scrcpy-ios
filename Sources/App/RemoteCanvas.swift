@@ -141,6 +141,16 @@ final class CanvasView: UIView, UIKeyInput {
         fitButton.accessibilityLabel = L("适应屏幕","Fit to screen")
         addSubview(fitButton) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    // Above 60 fps, ask ProMotion to stay at the stream rate; otherwise the system may settle at a lower one.
+    private var refresh: CADisplayLink?
+    override func didMoveToWindow() {
+        super.didMoveToWindow(); refresh?.invalidate(); refresh = nil
+        guard window != nil, let fps = model?.profile.fps, fps > 60 else { return }
+        let link = CADisplayLink(target: self, selector: #selector(refreshed))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(80, Float(fps)), maximum: Float(fps), preferred: Float(fps))
+        link.add(to: .main, forMode: .common); refresh = link
+    }
+    @objc private func refreshed() {}
     override func layoutSubviews() { super.layoutSubviews(); pan = clampPan(pan); CATransaction.begin(); CATransaction.setDisableActions(true); display.layer.frame = displayedRect; CATransaction.commit(); updateZoomSlider(); updateZoomLabel() }
     // 适应屏幕（fit）时一个远端像素对应的本机点数。
     private var fitScale: CGFloat { min(bounds.width / CGFloat(max(width,1)), bounds.height / CGFloat(max(height,1))) }

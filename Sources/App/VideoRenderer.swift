@@ -64,6 +64,7 @@ final class VideoRenderer {
             else if status != noErr { renderer.onError?("Video decode error: \(status)") }
         }, decompressionOutputRefCon: Unmanaged.passUnretained(self).toOpaque())
         try check(VTDecompressionSessionCreate(allocator: kCFAllocatorDefault, formatDescription: description, decoderSpecification: nil, imageBufferAttributes: [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, outputCallback: &callback, decompressionSessionOut: &decoder))
+        if let decoder { VTSessionSetProperty(decoder, key: kVTDecompressionPropertyKey_RealTime, value: kCFBooleanTrue) }
     }
     private func present(_ image: CVPixelBuffer, pts: CMTime) {
         var description: CMVideoFormatDescription?

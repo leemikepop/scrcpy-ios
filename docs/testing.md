@@ -2,7 +2,7 @@
 
 ## 基础检查
 
-在 Mac 先执行 `scripts/build-crypto.sh macosx`，再运行 `xcrun swift test`。覆盖 ADB 包校验、触摸布局、组合键释放、文字字节上限、Annex B 拆分、字符键码、配置兼容默认值及 Android RSA 公钥 / 签名。
+在 Mac 先执行 `scripts/build-crypto.sh macosx`，再运行 `xcrun swift test`。覆盖 ADB 包校验、控制消息合并、ACK 窗口与 delayed ACK 协商、延迟统计、触摸布局、组合键释放、文字字节上限、Annex B 拆分、字符键码、配置兼容默认值及 Android RSA 公钥 / 签名。
 
 完整 UI 测试：
 

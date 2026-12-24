@@ -33,9 +33,12 @@ public final class ScrcpySession {
     private var connection: AdbConnection?, control: AdbStream?, settings: RemoteSettings?
     private var videoShell: AdbStream?, audioShell: AdbStream?, audioStream: AdbStream?, microphoneShell: AdbStream?, microphoneStream: AdbStream?
     private var closing = false, connected = false, rendered = false, microphoneUploaded = false
-    private var audioEpoch = 0, microphoneEpoch = 0, controlPending = 0, micPending = 0
+    private var audioEpoch = 0, microphoneEpoch = 0, micPending = 0
     private var audioQueue = DispatchQueue(label: "scrcpy.audio.settings"), micQueue = DispatchQueue(label: "scrcpy.mic.settings")
     private let controlQueue = DispatchQueue(label: "scrcpy.control"), pcmQueue = DispatchQueue(label: "scrcpy.mic.pcm")
+    private let outbox = ControlOutbox()
+    public let stats = StreamStats()
+    public var delayedAck: Bool { lock.withValue { connection }?.delayedAck ?? false }
     private let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
     private var serverPath: String { "/data/local/tmp/scrcpy-ios-\(id).jar" }
     private var videoPath: String { "/data/local/tmp/scrcpy-ios-video-\(id).jar" }
@@ -85,11 +88,16 @@ public final class ScrcpySession {
         guard active else { return }
         // The high bit is reserved by scrcpy's scid parser.
         let scid = String(format: "%08x", UInt32.random(in: 1...0x7fffffff))
-        let command = "CLASSPATH=\(videoPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=true clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false"
+        // Optional: constant bitrate limits size spikes; encoders ignore vendor keys they do not know.
+        let tuning = profile.lowLatency ? " video_codec_options=bitrate-mode:int=2,vendor.qti-ext-enc-low-latency.enable:int=1" : ""
+        if profile.lowLatency { remote.send("f1") }
+        let command = "CLASSPATH=\(videoPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=true clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false\(tuning)"
         let shell = try adb.open("shell:" + owned(command)); lock.withValue { videoShell = shell }; drain(shell, name: "Video")
         let video = try openSocket(adb, name: "scrcpy_" + scid, dummyByte: true)
+        video.onPacket = { [weak self] in self?.stats.packet() }
         if !profile.viewOnly {
             let channel = try adb.open("localabstract:scrcpy_" + scid)
+            channel.onRoundTrip = { [weak self] in self?.stats.roundTrip($0) }
             lock.withValue { control = channel }
             Thread.detachNewThread { [weak self] in do { while self?.active == true { _ = try channel.readChunk() } } catch { if self?.active == true { self?.fail(error) } } }
         }
@@ -109,7 +117,10 @@ public final class ScrcpySession {
             }
             guard count > 0 && count <= 16 * 1024 * 1024 else { throw ScrcpyError.message("Invalid video frame") }
             let frame = VideoFrame(bytes: try video.read(Int(count)), pts: flags & ((1 << 61) - 1), config: flags & (1 << 62) != 0, keyframe: flags & (1 << 61) != 0)
+            let arrived = StreamStats.now
+            if !frame.config { stats.frame(pts: frame.pts, bytes: frame.bytes.count, at: arrived) }
             onVideo?(frame)
+            if !frame.config { stats.decoded(StreamStats.now - arrived) }
             if !frame.config && lock.withValue({ !rendered }) { lock.withValue { rendered = true }; onReady?(name) }
         }
     }
@@ -143,12 +154,23 @@ public final class ScrcpySession {
         guard String(decoding: answer.prefix(4), as: UTF8.self) == "OKAY" else { throw ScrcpyError.message("Remote service upload failed") }
     }
     public func send(_ bytes: Data) {
-        let accepted = lock.withValue { () -> Bool in guard !closing, !profile.viewOnly, control != nil else { return false }; controlPending += 1; return controlPending <= 256 }
-        guard accepted else { if lock.withValue({ controlPending > 256 }) { fail(ScrcpyError.message("Control queue congested")) }; return }
-        controlQueue.async { [weak self] in
-            guard let self else { return }; defer { self.lock.withValue { self.controlPending -= 1 } }
-            do { try self.lock.withValue { self.control }?.write(bytes) } catch { self.fail(error) }
+        guard let channel = lock.withValue({ !closing && !profile.viewOnly ? control : nil }) else { return }
+        switch outbox.enqueue(bytes) {
+        case .full: fail(ScrcpyError.message("Control queue congested"))
+        case .queued: stats.control(depth: outbox.depth)
+        case .schedule:
+            controlQueue.async { [weak self] in
+                guard let self else { return }
+                do {
+                    // Wait until a packet can be sent before collecting, so events arriving meanwhile share the next packet.
+                    repeat { try channel.waitWritable(timeout: 15) } while try self.sendPending(channel)
+                } catch { self.fail(error) }
+            }
         }
+    }
+    private func sendPending(_ channel: AdbStream) throws -> Bool {
+        guard let batch = outbox.take() else { return false }
+        try channel.write(batch); return true
     }
     public func key(_ code: UInt32, meta: UInt32 = 0) { send(Control.chord(code, meta: meta)) }
     public func paste(_ text: String) throws { send(try Control.paste(text)) }

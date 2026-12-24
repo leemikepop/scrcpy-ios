@@ -10,6 +10,21 @@ concurrency:
   group: build-ipa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: command -v cmake || brew install cmake
+      - uses: actions/cache@v6
+        with:
+          path: build/boringssl
+          key: boringssl-macosx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-crypto.py', 'scripts/build-crypto.sh') }}
+      - name: Run core unit tests
+        run: |
+          scripts/build-crypto.sh macosx
+          xcrun swift test
   build:
     runs-on: macos-26
     timeout-minutes: 60

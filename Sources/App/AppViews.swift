@@ -163,7 +163,7 @@ struct RootView: View {
     private var videoCard: some View {
         AppCard {
             HStack { Text(L("画面与控制","Video and control")).font(.system(size:16,weight:.semibold)); Spacer(); Menu {
-                Button(L("省流","Economy")) { model.quality(0) }; Button(L("均衡","Balanced")) { model.quality(1) }; Button(L("高清","High quality")) { model.quality(2) }
+                Button(L("省流","Economy")) { model.quality(0) }; Button(L("均衡","Balanced")) { model.quality(1) }; Button(L("高清","High quality")) { model.quality(2) }; Button(L("流畅","Smooth")) { model.quality(3) }
             } label: { HStack { Text(model.qualityName); Image(systemName:"chevron.down").font(.system(size:10)) }.font(.system(size:12,weight:.semibold)).padding(.horizontal,12).padding(.vertical,9).background(Color.white.opacity(0.06)).clipShape(Capsule()) }.accessibilityIdentifier("quality") }
             HStack(spacing:10) { FormField(title:L("最长边 · px","Max edge · px"),text:$model.size,id:"maxSize"); FormField(title:L("码率 · Mbps","Bitrate · Mbps"),text:$model.bitrate,id:"bitrate") }
             HStack(spacing:12) {
@@ -177,6 +177,7 @@ struct RootView: View {
             Toggle(L("转发本机麦克风","Forward local microphone"),isOn:model.option(\.forwardMic)).disabled(model.profile.viewOnly)
             Toggle(L("同步远端屏幕方向","Sync remote orientation"),isOn:model.option(\.syncRotation)).disabled(model.profile.viewOnly)
             Toggle(L("充电时保持远端唤醒","Keep remote awake while charging"),isOn:model.option(\.stayAwake))
+            Toggle(L("低延迟调校（实验）","Low-latency tuning (experimental)"),isOn:model.option(\.lowLatency)).accessibilityIdentifier("lowLatency")
         }.font(.system(size:14))
     }
 

@@ -84,10 +84,10 @@ private final class ProfileStore {
         var value = profile; value.host = host.trimmingCharacters(in: .whitespacesAndNewlines); value.port = port; value.maxSize = size; value.bitrate = bitrate; value.fps = fps
         try value.validate(); return value
     }
-    func quality(_ index: Int) { size = ["1024","1600","2400"][index]; bitrate = ["2","6","12"][index]; fps = ["30","60","60"][index]; profile.codec = "h264" }
+    func quality(_ index: Int) { size = ["1024","1600","2400","1280"][index]; bitrate = ["2","6","12","8"][index]; fps = ["30","60","60","120"][index]; profile.codec = "h264" }
     var qualityName: String {
-        let values = [("1024","2","30"),("1600","6","60"),("2400","12","60")]
-        if profile.codec == "h264", let i = values.firstIndex(where: { $0 == (size,bitrate,fps) }) { return [L("省流","Economy"),L("均衡","Balanced"),L("高清","High")][i] }
+        let values = [("1024","2","30"),("1600","6","60"),("2400","12","60"),("1280","8","120")]
+        if profile.codec == "h264", let i = values.firstIndex(where: { $0 == (size,bitrate,fps) }) { return [L("省流","Economy"),L("均衡","Balanced"),L("高清","High"),L("流畅","Smooth")][i] }
         return L("自定义","Custom")
     }
     func apply(_ value: Profile) { profile = value; host = value.host; port = String(value.port); size = String(value.maxSize); bitrate = String(value.bitrate); fps = String(value.fps) }
@@ -204,6 +204,8 @@ private final class ProfileStore {
         if let message { notice = message }
     }
     func orientation(_ landscape: Bool) { guard self.landscape != landscape else { return }; cancelInput?(); resetModifiers?(); self.landscape = landscape; session?.orientation(landscape: landscape) }
+    var streamStats: StreamStats? { session?.stats }
+    var usesDelayedAck: Bool { session?.delayedAck ?? false }
     func rotate(right: Bool) { cancelInput?(); session?.rotate(right: right) }
     func key(_ code: UInt32, meta: UInt32 = 0) { if !profile.viewOnly { session?.key(code, meta: meta) } }
     func touch(_ action: UInt8, pointer: UInt64, x: Int, y: Int, pressure: Double) { session?.send(Control.touch(action: action, pointer: pointer, x: x, y: y, width: videoWidth, height: videoHeight, pressure: pressure)) }

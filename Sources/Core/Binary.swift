@@ -35,6 +35,7 @@ public struct Profile: Codable, Identifiable, Equatable {
     public var forwardAudio = true
     public var forwardMic = false
     public var stayAwake = true
+    public var lowLatency = false
     public init() {}
     public init(from decoder: Decoder) throws {
         self.init(); let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,6 +53,7 @@ public struct Profile: Codable, Identifiable, Equatable {
         forwardAudio = try values.decodeIfPresent(Bool.self, forKey: .forwardAudio) ?? forwardAudio
         forwardMic = try values.decodeIfPresent(Bool.self, forKey: .forwardMic) ?? forwardMic
         stayAwake = try values.decodeIfPresent(Bool.self, forKey: .stayAwake) ?? stayAwake
+        lowLatency = try values.decodeIfPresent(Bool.self, forKey: .lowLatency) ?? lowLatency
     }
     public func validate() throws {
         guard !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !host.contains("://"), !host.contains(where: { $0.isWhitespace || $0 == "/" }), (1...65535).contains(port) else { throw ScrcpyError.message("Invalid host or ADB port") }

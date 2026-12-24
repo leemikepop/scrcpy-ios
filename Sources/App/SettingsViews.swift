@@ -52,6 +52,7 @@ struct RuntimeSettings: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
+    @AppStorage("showStreamStats") private var showStats = false
     var body: some View {
         SheetPanel(title:L("远控设置","Remote settings"),subtitle:L("修改立即生效，并记住当前连接配置。","Changes take effect immediately and are remembered for this profile."),model:model) {
             SettingsColumns {
@@ -66,6 +67,7 @@ struct RuntimeSettings: View {
                     Toggle(L("播放远端声音","Play remote audio"),isOn:model.option(\.forwardAudio)).accessibilityIdentifier("opt.audio")
                     Toggle(L("转发本机麦克风","Forward local microphone"),isOn:model.option(\.forwardMic)).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.microphone")
                     Toggle(L("展示完整键盘","Show full keyboard"),isOn:Binding(get:{model.keyboardVisible},set:{_ in model.toggleKeyboard()})).disabled(model.profile.viewOnly).accessibilityIdentifier("opt.keyboard")
+                    Toggle(L("展示延迟统计","Show latency statistics"),isOn:$showStats).accessibilityIdentifier("opt.stats")
                     Text(L("关闭方向同步或保持唤醒会恢复远端原设置；仅观看不发送控制、麦克风与方向变更。","Turning off orientation sync or keep-awake restores the original settings. View-only does not send input, microphone or rotation changes.")).font(.system(size:11)).foregroundStyle(Theme.muted)
                     LanguageRow(model:model)
                 }

@@ -28,7 +28,9 @@ final class SocketTransport {
     private let queue = DispatchQueue(label: "scrcpy.socket")
     init(host: String, port: Int) throws {
         guard let port = NWEndpoint.Port(rawValue: UInt16(exactly: port) ?? 0), port.rawValue != 0 else { throw ScrcpyError.message("Invalid port") }
-        let params = NWParameters.tcp; params.prohibitedInterfaceTypes = []
+        // Touches and OKAYs are tiny; Nagle would hold them until the peer acknowledges earlier data.
+        let tcp = NWProtocolTCP.Options(); tcp.noDelay = true
+        let params = NWParameters(tls: nil, tcp: tcp); params.prohibitedInterfaceTypes = []; params.serviceClass = .interactiveVideo
         connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: params)
     }
     func connect() throws {
@@ -107,6 +109,8 @@ public final class AdbConnection {
     private var nextID: UInt32 = 1
     private var closed = false
     public private(set) var maxData = 256 * 1024
+    /// True when both ends advertised delayed ACK, which lets a stream have several packets in flight.
+    public private(set) var delayedAck = false
     public var onClose: ((Error) -> Void)?
     public init(host: String, port: Int, identity: AdbIdentity, clientName: String = "scrcpy-ios") throws { self.clientName = clientName; transport = try SocketTransport(host: host, port: port); self.identity = identity }
     public func connect() throws {
@@ -114,13 +118,14 @@ public final class AdbConnection {
         let timeout = DispatchWorkItem { [weak self] in self?.close() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: timeout)
         defer { timeout.cancel() }
-        try send(AdbPacket("CNXN", 0x01000000, 256 * 1024, Data("host::\0".utf8)))
+        try send(AdbPacket("CNXN", 0x01000000, 256 * 1024, Data("host::features=\(AdbFeatures.delayedAck)\0".utf8)))
         var signed = false, upgraded = false
         while true {
             let packet = try receive()
             if packet.command == AdbPacket.code("CNXN") {
                 guard packet.arg1 >= 4096 else { throw ScrcpyError.message("Invalid ADB peer payload limit") }
                 maxData = min(Int(packet.arg1), 1024 * 1024)
+                delayedAck = AdbFeatures.parse(banner: packet.payload).contains(AdbFeatures.delayedAck)
                 Thread.detachNewThread { [self] in pump() }; return
             }
             if packet.command == AdbPacket.code("STLS") {
@@ -145,7 +150,7 @@ public final class AdbConnection {
                 let packet = try receive()
                 if let stream = lock.withValue({ streams[packet.arg1] }) {
                     switch packet.command {
-                    case AdbPacket.code("OKAY"): stream.ack(packet.arg0)
+                    case AdbPacket.code("OKAY"): stream.ack(packet.arg0, packet.payload)
                     case AdbPacket.code("WRTE"): stream.enqueue(packet.payload)
                     case AdbPacket.code("CLSE"):
                         stream.peerClosed()
@@ -163,7 +168,7 @@ public final class AdbConnection {
             let id = nextID; nextID &+= 1
             let stream = AdbStream(id: id, connection: self); streams[id] = stream; return stream
         }
-        do { try send(AdbPacket("OPEN", stream.id, 0, Data((destination + "\0").utf8))); try stream.waitOpen(timeout); return stream }
+        do { try send(AdbPacket("OPEN", stream.id, delayedAck ? AdbFeatures.receiveCredit : 0, Data((destination + "\0").utf8))); try stream.waitOpen(timeout); return stream }
         catch { stream.close(); throw error }
     }
     fileprivate func remove(_ id: UInt32) { _ = lock.withValue { streams.removeValue(forKey: id) } }
@@ -178,11 +183,26 @@ public final class AdbStream {
     fileprivate let id: UInt32
     private weak var connection: AdbConnection?
     private let condition = NSCondition(), writer = NSLock()
-    private var remote: UInt32 = 0, ready = false, closed = false
-    private var packets: [Data] = [], offset = 0
-    fileprivate init(id: UInt32, connection: AdbConnection) { self.id = id; self.connection = connection }
-    fileprivate func ack(_ remote: UInt32) { condition.lock(); self.remote = remote; ready = true; condition.broadcast(); condition.unlock() }
-    fileprivate func enqueue(_ data: Data) { condition.lock(); if !closed { packets.append(data) }; condition.broadcast(); condition.unlock() }
+    private var remote: UInt32 = 0, closed = false
+    private let delayedAck: Bool
+    private var outgoing: SendWindow
+    private var packets: [Data] = [], offset = 0, window = AckWindow(), sentAt: TimeInterval?
+    /// Time from a WRTE to its OKAY.
+    var onRoundTrip: ((TimeInterval) -> Void)?
+    var onPacket: (() -> Void)?
+    fileprivate init(id: UInt32, connection: AdbConnection) { self.id = id; self.connection = connection; delayedAck = connection.delayedAck; outgoing = SendWindow(delayed: connection.delayedAck) }
+    fileprivate func ack(_ remote: UInt32, _ payload: Data) {
+        condition.lock(); self.remote = remote; outgoing.ack(payload); let sent = sentAt; sentAt = nil; condition.broadcast(); condition.unlock()
+        if let sent { onRoundTrip?(StreamStats.now - sent) }
+    }
+    fileprivate func enqueue(_ data: Data) {
+        onPacket?(); condition.lock(); var acks: [Int] = []
+        if !closed { packets.append(data); acks = window.received(data.count) }
+        let peer = remote; condition.broadcast(); condition.unlock(); acknowledge(acks, peer)
+    }
+    private func acknowledge(_ sizes: [Int], _ peer: UInt32) {
+        for size in sizes { var payload = Data(); if delayedAck { payload.appendLE(UInt32(size)) }; try? connection?.send(AdbPacket("OKAY", id, peer, payload)) }
+    }
     fileprivate func peerClosed() { condition.lock(); closed = true; condition.broadcast(); condition.unlock() }
     fileprivate func waitOpen(_ timeout: TimeInterval) throws {
         condition.lock(); defer { condition.unlock() }; let end = Date().addingTimeInterval(timeout)
@@ -199,9 +219,9 @@ public final class AdbStream {
             let first = packets[0], count = min(length - out.count, first.count - offset)
             out.append(first.subdata(in: offset..<offset + count)); offset += count
             let consumed = offset == first.count, peer = remote
-            if consumed { packets.removeFirst(); offset = 0 }
-            condition.unlock()
-            if consumed { try? connection?.send(AdbPacket("OKAY", id, peer)) }
+            var acks: [Int] = []
+            if consumed { packets.removeFirst(); offset = 0; acks = window.consumed(first.count) }
+            condition.unlock(); acknowledge(acks, peer)
         }
         return out
     }
@@ -210,25 +230,31 @@ public final class AdbStream {
         while packets.isEmpty && !closed { condition.wait() }
         guard !packets.isEmpty else { condition.unlock(); throw ScrcpyError.message("ADB stream closed") }
         let first = packets.removeFirst(); let packet = first.subdata(in: offset..<first.count)
-        offset = 0; let peer = remote; condition.unlock()
-        try? connection?.send(AdbPacket("OKAY", id, peer)); return packet
+        offset = 0; let peer = remote, acks = window.consumed(first.count); condition.unlock()
+        acknowledge(acks, peer); return packet
     }
     public func write(_ data: Data) throws {
         try writer.withValue {
             guard let connection else { throw ScrcpyError.message("ADB connection gone") }
             let limit = connection.maxData
             for start in stride(from: 0, to: data.count, by: limit) {
-                condition.lock(); let end = Date().addingTimeInterval(15)
-                while !ready && !closed { if !condition.wait(until: end) { condition.unlock(); throw ScrcpyError.message("ADB acknowledgement timed out") } }
+                condition.lock(); let deadline = Date().addingTimeInterval(15)
+                while !outgoing.writable && !closed { if !condition.wait(until: deadline) { condition.unlock(); throw ScrcpyError.message("ADB acknowledgement timed out") } }
                 guard !closed else { condition.unlock(); throw ScrcpyError.message("ADB stream closed") }
-                ready = false; let peer = remote; condition.unlock()
-                try connection.send(AdbPacket("WRTE", id, peer, data.subdata(in: start..<min(start + limit, data.count))))
+                let end = min(start + limit, data.count)
+                outgoing.sent(end - start); if sentAt == nil { sentAt = StreamStats.now }; let peer = remote; condition.unlock()
+                try connection.send(AdbPacket("WRTE", id, peer, data.subdata(in: start..<end)))
             }
         }
     }
     public func flush(timeout: TimeInterval = 2) throws {
         condition.lock(); defer { condition.unlock() }; let end = Date().addingTimeInterval(timeout)
-        while !ready && !closed { if !condition.wait(until: end) { throw ScrcpyError.message("ADB flush timed out") } }
+        while !outgoing.drained && !closed { if !condition.wait(until: end) { throw ScrcpyError.message("ADB flush timed out") } }
+    }
+    /// Waits until the next write can leave immediately.
+    func waitWritable(timeout: TimeInterval) throws {
+        condition.lock(); defer { condition.unlock() }; let end = Date().addingTimeInterval(timeout)
+        while !outgoing.writable && !closed { if !condition.wait(until: end) { throw ScrcpyError.message("ADB acknowledgement timed out") } }
     }
     public func close() {
         condition.lock(); let wasClosed = closed; closed = true; let peer = remote; condition.broadcast(); condition.unlock()

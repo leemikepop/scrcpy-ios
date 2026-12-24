@@ -16,6 +16,7 @@
 | --- | --- |
 | `Sources/Core/AdbIdentity.swift` | Keychain 中的 RSA 2048 身份、Android 公钥格式、AUTH 签名 |
 | `Sources/Core/AdbConnection.swift` | NWConnection TCP、握手、校验、逻辑流复用与 ACK 背压 |
+| `Sources/Core/StreamFlow.swift` | 控制消息合并、ACK 窗口、延迟统计 |
 | `Sources/Core/ScrcpySession.swift` | 服务上传、视频 / 控制 / 音频 / 麦克风通道、运行时设置 |
 | `Sources/Core/RemoteSettings.swift` | 独立 shell 保存并恢复方向 / 唤醒设置，清理会话文件 |
 | `Sources/Core/Binary.swift` | 控制消息布局、配置、键码和 Annex B 数据拆分 |
@@ -47,7 +48,7 @@ Android 使用自签名服务证书，证书接收规则按 AOSP ADB 实现；An
 
 ## 边界与背压
 
-ADB 包最大 1 MiB、视频帧最大 16 MiB、文字最大 64 KiB。流 ACK 随消费推进，视频解码等待异步帧完成，控制队列有上限，麦克风最多排队四段，播放最多排队十二个 buffer。超过实时音频队列容量会丢弃后续音频，防止延迟持续增长。
+ADB 包最大 1 MiB、视频帧最大 16 MiB、文字最大 64 KiB。每条流未消费数据不超过 32 KiB 时收到即 ACK，超过后随消费推进；视频解码等待异步帧完成。控制消息在等待上一包 ACK 期间合并为一包按序发送，最多积压 256 条；TCP 关闭 Nagle。对端 CNXN 声明 `delayed_ack` 时，每条流通告 128 KiB 接收额度，允许多包在途；未声明的对端（旧版 adbd、altdb）保持单包 ACK，OPEN 不携带窗口。麦克风最多排队四段，播放最多排队十二个 buffer。超过实时音频队列容量会丢弃后续音频，防止延迟持续增长。
 
 配置以 JSON 保存在应用 Application Support，原子写入且不参与 iCloud 备份；ADB 私钥独立存 Keychain。配置文件不包含 ADB 私钥。
 

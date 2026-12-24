@@ -1,6 +1,28 @@
 import SwiftUI
+import ScrcpyCore
+
+private struct StreamStatsOverlay: View {
+    let stats: StreamStats, delayedAck: Bool
+    var body: some View {
+        TimelineView(.periodic(from:.now,by:1)) { _ in
+            Text(text(stats.snapshot())).font(.system(size:10,design:.monospaced)).foregroundStyle(.white)
+                .padding(6).background(Color.black.opacity(0.65)).clipShape(RoundedRectangle(cornerRadius:6))
+        }.allowsHitTesting(false).accessibilityIdentifier("streamStats")
+    }
+    private func text(_ value: StreamStats.Snapshot) -> String {
+        func ms(_ seconds: Double) -> String { String(format:"%.0f ms",seconds*1000) }
+        return [
+            String(format:"%.0f fps · %.1f Mbps",value.fps,value.megabits),
+            L("控制往返 ","Control RTT ") + ms(value.roundTrip) + L(" / 最大 "," / max ") + ms(value.worstRoundTrip),
+            L("画面排队 ","Video queue ") + ms(value.queueing) + L(" · 最大间隔 "," · max gap ") + ms(value.worstGap),
+            L("解码 ","Decode ") + ms(value.decode) + L(" · 触控排队 "," · input queue ") + "\(value.controlDepth)",
+            String(format:L("每帧 %.1f 包 · ","%.1f packets/frame · "),value.packetsPerFrame) + (delayedAck ? "delayed ACK" : L("单包 ACK","single ACK"))
+        ].joined(separator:"\n")
+    }
+}
 
 struct MirrorView: View {
+    @AppStorage("showStreamStats") private var showStats = false
     @ObservedObject var model: AppModel
     let showSettings: () -> Void, showText: () -> Void
     private func icon(_ symbol: String, name: String, id: String, action: @escaping () -> Void) -> some View {
@@ -17,7 +39,9 @@ struct MirrorView: View {
             .accessibilityIdentifier("connectionState").accessibilityValue(model.ready ? "ready" : "connecting")
     }
     private var canvas: some View {
-        RemoteCanvas(model:model).clipped().overlay {
+        RemoteCanvas(model:model).clipped().overlay(alignment:.bottomLeading) {
+            if showStats && model.ready, let stats = model.streamStats { StreamStatsOverlay(stats:stats,delayedAck:model.usesDelayedAck).padding(6) }
+        }.overlay {
             if !model.ready { VStack(spacing:10) { ProgressView().tint(Theme.accent); Text(L("正在连接，请在远端允许调试","Connecting · allow debugging on Android")).font(.system(size:11)).foregroundStyle(Theme.muted).multilineTextAlignment(.center) }.padding() }
         }
     }
